@@ -35,6 +35,8 @@ type App struct {
 	logGroupsFiltered bool
 	logStreams        []cwlTypes.LogStream
 	saving            bool
+	prettyJSON        bool
+	redrawEvents      func()
 	// firstYear is the first option of the year drop-downs.
 	firstYear int
 	// syncingWidgets is set while the app itself changes drop-down options,
@@ -230,8 +232,9 @@ func (a *App) LoadLogStreams(direct state.Direction) {
 // query and shows them in the log viewer. It must be called on the event
 // goroutine.
 func (a *App) LoadLogEvents() {
+	a.redrawEvents = nil
 	textView := a.view.Widgets.LogEvent.ViewLog
-	textView.Clear()
+	textView.SetDynamicColors(false).Clear()
 
 	input := &awsr.LogEventInput{}
 	requested := a.state.LogEvent.Order()
@@ -261,7 +264,8 @@ func (a *App) LoadLogEvents() {
 				fmt.Fprintf(textView, "Error: %v\n", err)
 				return
 			}
-			a.setLogEventToGui(input, output, order)
+			a.redrawEvents = func() { a.setLogEventToGui(input, output, order) }
+			a.redrawEvents()
 		})
 	}()
 }

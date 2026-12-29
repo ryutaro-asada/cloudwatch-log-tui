@@ -539,6 +539,61 @@ func TestHeaderShowsAccount(t *testing.T) {
 	}
 }
 
+func TestEventLevelColors(t *testing.T) {
+	for _, tc := range []struct{ message, color string }{
+		{`{"level":"error","message":"INFO"}`, "red"},
+		{`{"severity":"WARNING"}`, "yellow"},
+		{"2026-11-01 info: started", "green"},
+		{"DEBUG: received", "gray"},
+		{`{"message":"error"}`, ""},
+		{"debugger", ""},
+	} {
+		want := tc.message
+		if tc.color != "" {
+			want = "[" + tc.color + "]" + want + "[-]"
+		}
+		if got := eventText(tc.message, false); got != want {
+			t.Errorf("eventText(%q) = %q, want %q", tc.message, got, want)
+		}
+	}
+}
+
+func TestEventJSONToggle(t *testing.T) {
+	const message = `{"level":"error","message":"hello [green]","id":9007199254740993}`
+	h := newHarness(t, func(r *http.Request, op string, body map[string]any) string {
+		if op != "FilterLogEvents" {
+			return defaultHandler(r, op, body)
+		}
+		events, _ := json.Marshal([]map[string]string{
+			{"message": message},
+			{"message": "[WARN] plain [red]"},
+			{"message": "{broken json"},
+		})
+		return `{"events":` + string(events) + `}`
+	})
+	h.openEvents(1, 1)
+	original := h.viewLog()
+	if !strings.Contains(original, message) {
+		t.Errorf("original message changed: %q", original)
+	}
+	h.typeText("p")
+	h.waitViewLog("\n  \"id\": 9007199254740993\n}")
+	if got := h.viewLog(); !strings.Contains(got, "hello [green]") || !strings.Contains(got, "[WARN] plain [red]\n{broken json\n") {
+		t.Errorf("lost literal tags or changed a non-JSON event: %q", got)
+	}
+	h.typeText("p")
+	h.waitViewLog(message)
+	if h.viewLog() != original || len(h.fake.callsOf("FilterLogEvents")) != 1 {
+		t.Error("toggling should restore the same events without another request")
+	}
+	h.ui(func() { h.app.tvApp.SetFocus(h.app.view.Widgets.LogEvent.FilterPattern) })
+	h.typeText("p")
+	h.waitFor("filter text", func() bool { return h.app.view.Widgets.LogEvent.FilterPattern.GetText() == "p" })
+	if h.viewLog() != original {
+		t.Error("typing p in the filter toggled JSON formatting")
+	}
+}
+
 func TestOrderToggle(t *testing.T) {
 	h := newHarness(t, defaultHandler)
 	h.openEvents(1, 1)

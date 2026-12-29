@@ -1,8 +1,11 @@
 package app
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -211,15 +214,55 @@ func writeQuery(w io.Writer, input *awsr.LogEventInput, order string) {
 	fmt.Fprintf(w, "------------------------------------- \n")
 }
 
+var textLevel = regexp.MustCompile(`(?i)\b(error|warn(?:ing)?|info|debug)\b`)
+
+// Keep formatting local to the viewer. Indent preserves field order and numbers.
+func eventText(message string, pretty bool) string {
+	var fields struct{ Level, Severity string }
+	level := ""
+	if json.Valid([]byte(message)) {
+		if json.Unmarshal([]byte(message), &fields) == nil {
+			level = fields.Level
+			if level == "" {
+				level = fields.Severity
+			}
+		}
+		if pretty {
+			var b bytes.Buffer
+			if json.Indent(&b, []byte(message), "", "  ") == nil {
+				message = b.String()
+			}
+		}
+	} else {
+		level = textLevel.FindString(message)
+	}
+	text := tview.Escape(message)
+	switch strings.ToUpper(level) {
+	case "ERROR":
+		return "[red]" + text + "[-]"
+	case "WARN", "WARNING":
+		return "[yellow]" + text + "[-]"
+	case "INFO":
+		return "[green]" + text + "[-]"
+	case "DEBUG":
+		return "[gray]" + text + "[-]"
+	}
+	return text
+}
+
 func (a *App) setLogEventToGui(input *awsr.LogEventInput, output *awsr.LogEventOutput, order string) {
+	var query strings.Builder
+	writeQuery(&query, input, order)
 	var b strings.Builder
-	writeQuery(&b, input, order)
+	b.WriteString(tview.Escape(query.String()))
 
 	if len(output.LogEvents) == 0 {
 		b.WriteString("no events\n")
 	}
 	for _, event := range output.LogEvents {
-		b.WriteString(awsr.FormatMessage(event))
+		message := strings.TrimSuffix(awsr.FormatMessage(event), "\n")
+		b.WriteString(eventText(message, a.prettyJSON))
+		b.WriteByte('\n')
 	}
 	if output.NextToken != nil {
 		fmt.Fprintf(&b, "------------------------------------- \n")
@@ -231,7 +274,7 @@ func (a *App) setLogEventToGui(input *awsr.LogEventInput, output *awsr.LogEventO
 	}
 
 	textView := a.view.Widgets.LogEvent.ViewLog
-	textView.SetText(b.String())
+	textView.SetDynamicColors(true).SetText(b.String())
 	textView.ScrollToBeginning()
 }
 
@@ -244,7 +287,7 @@ func (a *App) setHints(requested state.Order, newestFirst bool) {
 	for _, p := range timePresets {
 		fmt.Fprintf(&presets, " %c:%s", p.key, p.label)
 	}
-	a.view.Widgets.LogEvent.Hints.SetText("Order (o): " + order + "    Last:" + presets.String())
+	a.view.Widgets.LogEvent.Hints.SetText("Order (o): " + order + "    Pretty JSON (p)    Last:" + presets.String())
 }
 
 // initTableRowPosition selects a row after a page was loaded: the first item
