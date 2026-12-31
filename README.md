@@ -88,14 +88,17 @@ Selecting another log group clears the selection.
 | Apply Filter Pattern        | Enter  |
 | Press Button                | Enter  |
 | Toggle newest first / oldest first | o |
+| Toggle indented JSON / original messages | p |
 | Show the last 5m / 15m / 1h / 3h / 12h / 1d / 7d | 1 / 2 / 3 / 4 / 5 / 6 / 7 |
 
 Changing a dropdown reloads the events. The filter pattern is applied when you press Enter in the filter field.
 The view shows at most 1000 events: the newest ones, newest at the top, by default, or the oldest ones after pressing `o`.
-The line above the events shows the current order.
+The line above the events shows the current order. Press `p` to indent JSON without fetching the events again.
+Other messages and saved files stay unchanged. The viewer colors ERROR, WARN, INFO and DEBUG messages
+using the JSON `level` or `severity` field, or a level word in plain text.
 The number keys set the start to that long before now and the end to the current minute,
 update the dropdowns and reload the events. Use the dropdowns for any other range.
-`o` and the number keys do nothing while you type in a text field or while a dropdown is open,
+`o`, `p` and the number keys do nothing while you type in a text field or while a dropdown is open,
 so you can still type a number into an open dropdown to jump to that option.
 
 CloudWatch Logs can return the newest events first only when the start time is on or after 2024-01-01 00:00 UTC.

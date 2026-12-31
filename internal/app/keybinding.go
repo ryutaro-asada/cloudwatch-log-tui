@@ -261,6 +261,13 @@ func (a *App) logEventPageInputCapture(event *tcell.EventKey) *tcell.EventKey {
 		a.LoadLogEvents()
 		return nil
 	}
+	if event.Rune() == 'p' {
+		a.prettyJSON = !a.prettyJSON
+		if a.redrawEvents != nil {
+			a.redrawEvents()
+		}
+		return nil
+	}
 	for _, p := range timePresets {
 		if event.Rune() == p.key {
 			a.applyTimePreset(p.d)
