@@ -5,6 +5,7 @@ package aws
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -78,6 +79,13 @@ type LogStreamInput struct {
 	Ctx          context.Context
 }
 
+// Save formats. The zero value of LogEventInput.OutputFormat also writes messages only.
+const (
+	OutputMessage = "Message"
+	OutputDetails = "Details"
+	OutputJSONL   = "JSONL"
+)
+
 // LogEventInput holds the parameters for GetLogEvents and WriteLogEvents.
 // EndTime is inclusive. NewestFirst makes GetLogEvents return the newest
 // events first; it requires NewestFirstSupported(StartTime).
@@ -88,6 +96,7 @@ type LogEventInput struct {
 	EndTime        time.Time
 	FilterPattern  string
 	OutputFile     string
+	OutputFormat   string
 	NewestFirst    bool
 	Ctx            context.Context
 }
@@ -294,8 +303,46 @@ func (c *Client) GetLogEvents(input *LogEventInput) (*LogEventOutput, error) {
 	}
 }
 
+func writeLogEvent(w *bufio.Writer, event cwlTypes.FilteredLogEvent, format string) error {
+	switch format {
+	case OutputJSONL:
+		// Preserve the original message, including line endings, as one JSON record.
+		return json.NewEncoder(w).Encode(struct {
+			Timestamp     *int64  `json:"timestamp"`
+			LogStreamName *string `json:"logStreamName"`
+			Message       *string `json:"message"`
+		}{event.Timestamp, event.LogStreamName, event.Message})
+	case OutputDetails:
+		timestamp, stream := "-", "-"
+		if event.Timestamp != nil {
+			timestamp = time.UnixMilli(*event.Timestamp).UTC().Format("2006-01-02T15:04:05.000Z")
+		}
+		if event.LogStreamName != nil {
+			stream = strings.ReplaceAll(*event.LogStreamName, "\r", `\r`)
+			stream = strings.ReplaceAll(stream, "\n", `\n`)
+		}
+		prefix := timestamp + " " + stream + " "
+		// Write the prefix separately so a long stream name is not copied for every line in memory.
+		for line := range strings.SplitAfterSeq(FormatMessage(event), "\n") {
+			if line == "" {
+				continue
+			}
+			if _, err := w.WriteString(prefix); err != nil {
+				return err
+			}
+			if _, err := w.WriteString(line); err != nil {
+				return err
+			}
+		}
+		return nil
+	default:
+		_, err := w.WriteString(FormatMessage(event))
+		return err
+	}
+}
+
 // WriteLogEvents fetches all log events matching the input and writes them to
-// input.OutputFile (DefaultOutputFile when empty), one event per line, oldest
+// input.OutputFile (DefaultOutputFile when empty) in input.OutputFormat, oldest
 // first regardless of input.NewestFirst.
 // It returns the absolute path written and the number of events.
 // The file is replaced only when every event was written; on error an
@@ -331,7 +378,7 @@ func (c *Client) WriteLogEvents(input *LogEventInput) (path string, count int, e
 			return path, count, fmt.Errorf("unable to get log events: %w", err)
 		}
 		for _, event := range res.Events {
-			if _, err := w.WriteString(FormatMessage(event)); err != nil {
+			if err := writeLogEvent(w, event, input.OutputFormat); err != nil {
 				return path, count, fmt.Errorf("failed to write log message: %w", err)
 			}
 			count++

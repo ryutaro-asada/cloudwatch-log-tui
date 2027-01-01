@@ -212,6 +212,44 @@ func TestWriteLogEvents(t *testing.T) {
 	assertOnlyFiles(t, dir, "out.txt")
 }
 
+func TestWriteLogEventsWithMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		format, want string
+	}{
+		{OutputDetails, "1970-01-01T00:00:00.000Z s\\n1 a\r\n1970-01-01T00:00:00.000Z s\\n1 b\n- - missing\n"},
+		{OutputJSONL, `{"timestamp":0,"logStreamName":"s\n1","message":"a\r\nb\n"}` + "\n" +
+			`{"timestamp":null,"logStreamName":null,"message":"missing"}` + "\n"},
+	} {
+		t.Run(tc.format, func(t *testing.T) {
+			f := &fakeLogs{pages: map[string]string{
+				"":   `{"events":[{"timestamp":0,"logStreamName":"s\n1","message":"a\r\nb\n"}],"nextToken":"t1"}`,
+				"t1": `{"events":[{"message":"missing"}]}`,
+			}}
+			input := eventInput()
+			input.NewestFirst = true
+			input.OutputFormat = tc.format
+			input.OutputFile = filepath.Join(t.TempDir(), "out")
+
+			path, count, err := newTestClient(t, f).WriteLogEvents(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if count != 2 || string(got) != tc.want {
+				t.Errorf("saved %d events as %q, want 2 events as %q", count, got, tc.want)
+			}
+			for _, req := range f.requests {
+				if req["startFromHead"] == false {
+					t.Error("save requested newest-first order")
+				}
+			}
+		})
+	}
+}
+
 func TestWriteLogEventsKeepsExistingFileOnError(t *testing.T) {
 	f := &fakeLogs{pages: map[string]string{
 		"": `{"events":[{"message":"new"}],"nextToken":"missing"}`,

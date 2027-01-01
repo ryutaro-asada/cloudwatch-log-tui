@@ -8,6 +8,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
+	awsr "github.com/ryutaro-asada/cloudwatch-log-tui/internal/aws"
 	"github.com/ryutaro-asada/cloudwatch-log-tui/internal/state"
 	"github.com/ryutaro-asada/cloudwatch-log-tui/internal/view"
 )
@@ -204,12 +205,15 @@ func (a *App) setUpKeybindingLogEvent() {
 			case tcell.KeyEnter:
 				a.LoadLogEvents()
 			case tcell.KeyTab:
-				a.tvApp.SetFocus(w.OutputFile)
+				a.tvApp.SetFocus(w.OutputFormat)
 			}
 		}).
 		SetChangedFunc(func(text string) {
 			a.state.LogEvent.SetFilterPattern(text)
 		})
+
+	w.OutputFormat.SetOptions([]string{awsr.OutputMessage, awsr.OutputDetails, awsr.OutputJSONL}, nil).SetCurrentOption(0)
+	w.OutputFormat.SetInputCapture(a.dropDownInputCapture(w.OutputFormat, w.OutputFile))
 
 	w.OutputFile.
 		SetDoneFunc(func(key tcell.Key) {
@@ -292,10 +296,10 @@ func (a *App) pageKeysEnabled() bool {
 			return false
 		}
 	}
-	return true
+	return !a.view.Widgets.LogEvent.OutputFormat.IsOpen()
 }
 
-// dropDownInputCapture handles keys on a time drop-down. While the list is
+// dropDownInputCapture handles keys on a drop-down. While the list is
 // open, tview handles the keys itself (Enter selects, Esc closes) and j/k are
 // mapped to Down/Up. While it is closed, j/k change the option directly, Tab
 // moves to nextWidget and Esc goes back to the log group page.

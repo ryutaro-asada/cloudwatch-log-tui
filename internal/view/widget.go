@@ -39,6 +39,7 @@ type logEventWidget struct {
 	EndMinute     *tview.DropDown
 	FilterPattern *tview.InputField
 	OutputFile    *tview.InputField
+	OutputFormat  *tview.DropDown
 	SaveEventLog  *tview.Button
 	Back          *tview.Button
 	// Hints shows the event order and the keys that change the query.
@@ -127,7 +128,8 @@ func (l *logEventWidget) setUp() {
 	l.EndMinute = newDropDown("EndMinute", minutes)
 
 	l.FilterPattern = tview.NewInputField().SetLabel("Filter Pattern (Enter)")
-	l.OutputFile = tview.NewInputField().SetLabel("Write Output File")
+	l.OutputFile = tview.NewInputField().SetLabel("File ")
+	l.OutputFormat = newDropDown("Format ", nil)
 
 	l.SaveEventLog = tview.NewButton("Save Button")
 	l.Back = tview.NewButton("Back Button")
