@@ -475,6 +475,48 @@ func TestFilterIsAppliedOnEnter(t *testing.T) {
 	}
 }
 
+func TestSaveFormatSelection(t *testing.T) {
+	h := newHarness(t, func(r *http.Request, op string, body map[string]any) string {
+		if op == "FilterLogEvents" && body["limit"] == float64(10000) {
+			return `{"events":[{"timestamp":1234,"logStreamName":"api","message":"hello\nworld\n"}]}`
+		}
+		return defaultHandler(r, op, body)
+	})
+	h.openEvents(1, 1)
+	out := filepath.Join(t.TempDir(), "events")
+	h.ui(func() { h.app.view.Widgets.LogEvent.OutputFile.SetText(out) })
+	for i, tc := range []struct {
+		name, want string
+	}{
+		{"message", "hello\nworld\n"},
+		{"details", "1970-01-01T00:00:01.234Z api hello\n1970-01-01T00:00:01.234Z api world\n"},
+		{"jsonl", `{"timestamp":1234,"logStreamName":"api","message":"hello\nworld\n"}` + "\n"},
+	} {
+		h.ui(func() { h.app.tvApp.SetFocus(h.app.view.Widgets.LogEvent.FilterPattern) })
+		h.key(tcell.KeyTab) // format
+		if i > 0 {
+			h.typeText("j")
+		}
+		h.key(tcell.KeyTab) // output file
+		h.key(tcell.KeyTab) // save
+		h.key(tcell.KeyEnter)
+		h.waitCalls("FilterLogEvents", i+2)
+		h.waitFor("save "+tc.name, func() bool {
+			return strings.Contains(h.app.view.Widgets.Status.GetText(true), "Saved 1 log events to "+out)
+		})
+		got, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != tc.want {
+			t.Errorf("%s output = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if n := len(h.fake.callsOf("FilterLogEvents")); n != 4 {
+		t.Errorf("got %d requests, want one load and three saves", n)
+	}
+}
+
 func TestSaveReportsPathAndRejectsConcurrentSave(t *testing.T) {
 	release := make(chan struct{})
 	var once sync.Once

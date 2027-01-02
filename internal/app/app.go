@@ -283,6 +283,7 @@ func (a *App) SaveLogEvents() {
 		a.showError(err)
 		return
 	}
+	_, input.OutputFormat = a.view.Widgets.LogEvent.OutputFormat.GetCurrentOption()
 	a.saving = true
 	a.showInfo("Saving log events...")
 

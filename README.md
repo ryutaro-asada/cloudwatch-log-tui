@@ -91,7 +91,7 @@ Selecting another log group clears the selection.
 | Toggle indented JSON / original messages | p |
 | Show the last 5m / 15m / 1h / 3h / 12h / 1d / 7d | 1 / 2 / 3 / 4 / 5 / 6 / 7 |
 
-Changing a dropdown reloads the events. The filter pattern is applied when you press Enter in the filter field.
+Changing a date or time dropdown reloads the events. The filter pattern is applied when you press Enter in the filter field.
 The view shows at most 1000 events: the newest ones, newest at the top, by default, or the oldest ones after pressing `o`.
 The line above the events shows the current order. Press `p` to indent JSON without fetching the events again.
 Other messages and saved files stay unchanged. The viewer colors ERROR, WARN, INFO and DEBUG messages
@@ -104,8 +104,17 @@ so you can still type a number into an open dropdown to jump to that option.
 CloudWatch Logs can return the newest events first only when the start time is on or after 2024-01-01 00:00 UTC.
 For an earlier start time the events are shown oldest first, and the order line says so.
 
-`Save Button` writes all events of the current query to the file in `Write Output File`
-(default: `output.txt` in the current directory), one event per line, oldest first regardless of the view order.
+`Save Button` writes all events of the current query to the path in `File`
+(default: `output.txt` in the current directory), oldest first regardless of the view order.
+Tab from the filter to `Format` and use `j` or `k` to choose how events are saved.
+
+- `Message` (default) writes only the message text.
+- `Details` prefixes each line with the UTC timestamp and log stream name, for example
+  `2026-03-01T10:05:00.123Z api/server-1 request complete`. Missing metadata is shown as `-`.
+- `JSONL` writes one JSON object per event with `timestamp` (Unix milliseconds), `logStreamName`
+  and `message`. Line breaks in the original message are preserved as JSON escapes.
+
+Changing the format leaves the viewer and the current query alone.
 The status line at the bottom shows the absolute path and the number of events when the save is done.
 
 ### 📝 Log file

@@ -98,18 +98,23 @@ func (l *Layouts) setUpLayoutLogEvent(w *Widgets) {
 			1, 1,
 			0, 0,
 			false).
-		AddItem(w.LogEvent.OutputFile,
+		AddItem(w.LogEvent.OutputFormat,
 			2, 1,
 			1, 1,
 			0, 0,
 			false).
-		AddItem(w.LogEvent.SaveEventLog,
+		AddItem(w.LogEvent.OutputFile,
 			2, 2,
 			1, 1,
 			0, 0,
 			false).
-		AddItem(w.LogEvent.Back,
+		AddItem(w.LogEvent.SaveEventLog,
 			2, 3,
+			1, 1,
+			0, 0,
+			false).
+		AddItem(w.LogEvent.Back,
+			2, 4,
 			1, 1,
 			0, 0,
 			false).
