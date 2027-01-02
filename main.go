@@ -17,6 +17,9 @@ import (
 	"github.com/ryutaro-asada/cloudwatch-log-tui/internal/state"
 )
 
+// Release builds set version with -ldflags in scripts/build.sh.
+var version = "dev"
+
 // main initializes the application configuration, sets up AWS client connections,
 // and launches the terminal user interface for browsing CloudWatch logs.
 func main() {
@@ -31,11 +34,16 @@ func run() error {
 	var opts aws.Options
 	flag.StringVar(&opts.Profile, "profile", "", "AWS shared config profile (default: AWS_PROFILE, or the default profile)")
 	flag.StringVar(&opts.Region, "region", "", "AWS region (default: AWS_REGION, or the region of the profile)")
+	showVersion := flag.Bool("version", false, "Print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [flags]\n\nBrowse AWS CloudWatch Logs in the terminal.\n\nFlags:\n", os.Args[0])
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("cloudwatch-log-tui", version)
+		return nil
+	}
 
 	cfg := config.New()
 

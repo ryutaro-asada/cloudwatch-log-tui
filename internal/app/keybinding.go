@@ -68,6 +68,14 @@ func (a *App) dayDropDown(b state.Bound) *tview.DropDown {
 // setUpKeyBindings initializes keyboard shortcuts for all UI components.
 // It configures navigation, selection, and action key bindings.
 func (a *App) setUpKeyBindings() {
+	a.tvApp.SetInputCapture(a.globalInputCapture)
+	// The header and status line should not take keyboard focus from a page.
+	a.view.Root.SetMouseCapture(func(action tview.MouseAction, event *tcell.EventMouse) (tview.MouseAction, *tcell.EventMouse) {
+		if action == tview.MouseLeftDown && !a.view.Pages.InRect(event.Position()) {
+			return tview.MouseConsumed, nil
+		}
+		return action, event
+	})
 	a.setUpKeybindingLogGroup()
 	a.setUpKeybindingLogStream()
 	a.setUpKeybindingLogEvent()
@@ -291,12 +299,14 @@ func (a *App) pageKeysEnabled() bool {
 	if _, typing := a.tvApp.GetFocus().(*tview.InputField); typing {
 		return false
 	}
+	// Clicking another control can leave a hidden drop-down marked open.
 	for _, t := range a.timeDropDowns() {
-		if t.dd.IsOpen() {
+		if t.dd.IsOpen() && t.dd.HasFocus() {
 			return false
 		}
 	}
-	return !a.view.Widgets.LogEvent.OutputFormat.IsOpen()
+	format := a.view.Widgets.LogEvent.OutputFormat
+	return !format.IsOpen() || !format.HasFocus()
 }
 
 // dropDownInputCapture handles keys on a drop-down. While the list is
