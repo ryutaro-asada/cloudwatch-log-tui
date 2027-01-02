@@ -45,6 +45,7 @@ cloudwatch-log-tui --profile my-profile --region ap-northeast-1
 |-------------|-------------|
 | `--profile` | AWS shared config profile. Default: `AWS_PROFILE`, or the `default` profile |
 | `--region`  | AWS region. Default: `AWS_REGION`, or the region of the profile |
+| `--version` | Print the version and exit without loading AWS settings or starting the TUI |
 
 Without the flags, AWS credentials and region are read from the usual environment variables and AWS config files.
 The application exits with an error if no region is configured.
@@ -53,6 +54,10 @@ The header line shows the profile (`env` when the credentials come from environm
 and the account ID from `sts:GetCallerIdentity`. If the account ID cannot be fetched, the error is shown in its place.
 
 ### ⌨️ Keybindings
+
+Press `?` for the current page's shortcuts. Scroll with `j` / `k` and press `?` or `Esc` to return to the same control.
+Press `q` to quit. In a text field or an open dropdown, `?` and `q` go to that control instead.
+`Ctrl-C` still quits from anywhere.
 
 #### Log Group Panel
 | Action                      | Key       |

@@ -127,8 +127,18 @@ func (a *App) clearStatus() {
 const accountTimeout = 30 * time.Second
 
 func (a *App) setHeader(account string) {
-	a.view.Widgets.Header.SetText(fmt.Sprintf("Profile: [yellow]%s[-]  Region: [yellow]%s[-]  Account: %s",
-		tview.Escape(a.awsClient.Profile()), tview.Escape(a.awsClient.Region()), account))
+	const hint = "  [yellow]?[-] Help"
+	header := fmt.Sprintf("Profile: [yellow]%s[-]  Region: [yellow]%s[-]  Account: %s",
+		tview.Escape(a.awsClient.Profile()), tview.Escape(a.awsClient.Region()), account)
+	// Appending the hint to the one-line text can wrap the account ID out of view.
+	offset := tview.TaggedStringWidth(header)
+	hintWidth := tview.TaggedStringWidth(hint)
+	a.view.Widgets.Header.SetText(header).SetDrawFunc(func(screen tcell.Screen, x, y, width, height int) (int, int, int, int) {
+		if height > 0 && width >= offset+hintWidth {
+			tview.Print(screen, hint, x+offset, y, hintWidth, tview.AlignLeft, tcell.ColorDefault)
+		}
+		return x, y, width, height
+	})
 }
 
 // LoadAccount shows the profile and region in the header and fetches the
